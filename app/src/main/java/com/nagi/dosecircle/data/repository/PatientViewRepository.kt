@@ -1,3 +1,4 @@
+
 package com.nagi.dosecircle.data.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
@@ -10,7 +11,9 @@ import java.math.BigDecimal
 
 sealed class PatientDataResult<out T> {
     data class Success<T>(val data: T) : PatientDataResult<T>()
-    data class AccessDenied(val message: String = "You no longer have access.") : PatientDataResult<Nothing>()
+    data class AccessDenied(
+        val message: String = "You no longer have access."
+    ) : PatientDataResult<Nothing>()
 }
 
 data class PatientMedication(
@@ -19,7 +22,10 @@ data class PatientMedication(
     val dosage: String,
     val times: List<Pair<Int, Int>>,
     val stockCount: Int,
-    val lowStockThreshold: Int
+    val lowStockThreshold: Int,
+    val scheduleDaysCount: Int? = null,
+    val scheduleEndDate: Long? = null,
+    val scheduleIsActive: Boolean? = null
 ) {
     val isLowStock: Boolean
         get() = stockCount <= lowStockThreshold
@@ -43,14 +49,22 @@ class PatientViewRepository(
 
         private fun parseExactInt(raw: Any?): Int? {
             val num = raw as? Number ?: return null
+
             return when (num) {
                 is Int -> num
                 is Short -> num.toInt()
                 is Byte -> num.toInt()
-                is Long -> if (num in Int.MIN_VALUE..Int.MAX_VALUE) num.toInt() else null
+                is Long -> {
+                    if (num in Int.MIN_VALUE..Int.MAX_VALUE) num.toInt() else null
+                }
                 is Float, is Double -> {
                     val d = num.toDouble()
-                    if (!d.isFinite() || d != Math.floor(d) || d < Int.MIN_VALUE || d > Int.MAX_VALUE) {
+                    if (
+                        !d.isFinite() ||
+                        d != Math.floor(d) ||
+                        d < Int.MIN_VALUE ||
+                        d > Int.MAX_VALUE
+                    ) {
                         null
                     } else {
                         d.toInt()
@@ -58,7 +72,12 @@ class PatientViewRepository(
                 }
                 else -> {
                     val d = num.toDouble()
-                    if (!d.isFinite() || d != Math.floor(d) || d < Int.MIN_VALUE || d > Int.MAX_VALUE) {
+                    if (
+                        !d.isFinite() ||
+                        d != Math.floor(d) ||
+                        d < Int.MIN_VALUE ||
+                        d > Int.MAX_VALUE
+                    ) {
                         null
                     } else {
                         d.toInt()
@@ -72,6 +91,7 @@ class PatientViewRepository(
 
         private fun parseExactLong(raw: Any?): Long? {
             val num = raw as? Number ?: return null
+
             return when (num) {
                 is Long -> num
                 is Int -> num.toLong()
@@ -80,10 +100,13 @@ class PatientViewRepository(
                 is Float, is Double -> {
                     val d = num.toDouble()
                     if (!d.isFinite()) return null
+
                     try {
                         val bd = BigDecimal(d)
                         if (bd.stripTrailingZeros().scale() > 0) return null
-                        if (bd < MIN_LONG_BIG_DECIMAL || bd > MAX_LONG_BIG_DECIMAL) return null
+                        if (bd < MIN_LONG_BIG_DECIMAL || bd > MAX_LONG_BIG_DECIMAL) {
+                            return null
+                        }
                         bd.longValueExact()
                     } catch (_: Exception) {
                         null
@@ -93,7 +116,9 @@ class PatientViewRepository(
                     try {
                         val bd = BigDecimal(num.toString())
                         if (bd.stripTrailingZeros().scale() > 0) return null
-                        if (bd < MIN_LONG_BIG_DECIMAL || bd > MAX_LONG_BIG_DECIMAL) return null
+                        if (bd < MIN_LONG_BIG_DECIMAL || bd > MAX_LONG_BIG_DECIMAL) {
+                            return null
+                        }
                         bd.longValueExact()
                     } catch (_: Exception) {
                         null
@@ -101,12 +126,32 @@ class PatientViewRepository(
                 }
             }
         }
+
+        private fun parseDaysOfWeekCount(raw: Any?): Int? {
+            val daysString = raw as? String ?: return null
+
+            if (daysString.isBlank()) return null
+
+            val days = daysString.split(",").map { value ->
+                value.trim().toIntOrNull() ?: return null
+            }
+
+            if (days.isEmpty()) return null
+            if (days.any { it !in 1..7 }) return null
+            if (days.distinct().size != days.size) return null
+
+            return days.size
+        }
     }
 
-    fun observePatient(patientUid: String): Flow<PatientDataResult<String>> = callbackFlow {
+    fun observePatient(
+        patientUid: String
+    ): Flow<PatientDataResult<String>> = callbackFlow {
+
         val registration = firestore.collection("users")
             .document(patientUid)
             .addSnapshotListener { snapshot, error ->
+
                 if (error != null) {
                     if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
                         trySend(PatientDataResult.AccessDenied(ACCESS_DENIED_MESSAGE))
@@ -121,17 +166,22 @@ class PatientViewRepository(
                 } catch (_: Exception) {
                     ""
                 }
+
                 trySend(PatientDataResult.Success(displayName))
             }
 
         awaitClose { registration.remove() }
     }
 
-    fun observeMedications(patientUid: String): Flow<PatientDataResult<List<PatientMedication>>> = callbackFlow {
+    fun observeMedications(
+        patientUid: String
+    ): Flow<PatientDataResult<List<PatientMedication>>> = callbackFlow {
+
         val registration = firestore.collection("users")
             .document(patientUid)
             .collection("medications")
             .addSnapshotListener { snapshot, error ->
+
                 if (error != null) {
                     if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
                         trySend(PatientDataResult.AccessDenied(ACCESS_DENIED_MESSAGE))
@@ -144,20 +194,52 @@ class PatientViewRepository(
                 if (snapshot != null) {
                     val meds = snapshot.documents.mapNotNull { doc ->
                         try {
-                            val name = doc.getString("name") ?: return@mapNotNull null
-                            val dosage = doc.getString("dosage") ?: return@mapNotNull null
-                            val stockCount = parseExactInt(doc.get("stockCount")) ?: return@mapNotNull null
-                            val lowStockThreshold = parseExactInt(doc.get("lowStockThreshold")) ?: return@mapNotNull null
+                            val name = doc.getString("name")
+                                ?: return@mapNotNull null
 
-                            val rawTimes = doc.get("times") as? List<*> ?: return@mapNotNull null
+                            val dosage = doc.getString("dosage")
+                                ?: return@mapNotNull null
+
+                            val stockCount = parseExactInt(doc.get("stockCount"))
+                                ?: return@mapNotNull null
+
+                            val lowStockThreshold =
+                                parseExactInt(doc.get("lowStockThreshold"))
+                                    ?: return@mapNotNull null
+
+                            val rawTimes = doc.get("times") as? List<*>
+                                ?: return@mapNotNull null
+
                             val times = mutableListOf<Pair<Int, Int>>()
+
                             for (item in rawTimes) {
-                                val map = item as? Map<*, *> ?: return@mapNotNull null
-                                val hour = parseExactInt(map["hour"]) ?: return@mapNotNull null
-                                val minute = parseExactInt(map["minute"]) ?: return@mapNotNull null
-                                if (hour !in 0..23 || minute !in 0..59) return@mapNotNull null
+                                val map = item as? Map<*, *>
+                                    ?: return@mapNotNull null
+
+                                val hour = parseExactInt(map["hour"])
+                                    ?: return@mapNotNull null
+
+                                val minute = parseExactInt(map["minute"])
+                                    ?: return@mapNotNull null
+
+                                if (hour !in 0..23 || minute !in 0..59) {
+                                    return@mapNotNull null
+                                }
+
                                 times.add(hour to minute)
                             }
+
+                            // New caregiver refill prediction fields.
+                            // Invalid or missing values become null.
+
+                            val scheduleDaysCount =
+                                parseDaysOfWeekCount(doc.get("daysOfWeek"))
+
+                            val scheduleEndDate =
+                                parseExactLong(doc.get("endDate"))
+
+                            val scheduleIsActive =
+                                doc.get("isActive") as? Boolean
 
                             PatientMedication(
                                 id = doc.id,
@@ -165,12 +247,17 @@ class PatientViewRepository(
                                 dosage = dosage,
                                 times = times,
                                 stockCount = stockCount,
-                                lowStockThreshold = lowStockThreshold
+                                lowStockThreshold = lowStockThreshold,
+                                scheduleDaysCount = scheduleDaysCount,
+                                scheduleEndDate = scheduleEndDate,
+                                scheduleIsActive = scheduleIsActive
                             )
+
                         } catch (_: Exception) {
                             null
                         }
                     }
+
                     trySend(PatientDataResult.Success(meds))
                 }
             }
@@ -178,7 +265,10 @@ class PatientViewRepository(
         awaitClose { registration.remove() }
     }
 
-    fun observeRecentDoses(patientUid: String): Flow<PatientDataResult<List<PatientDoseEvent>>> = callbackFlow {
+    fun observeRecentDoses(
+        patientUid: String
+    ): Flow<PatientDataResult<List<PatientDoseEvent>>> = callbackFlow {
+
         val sevenDaysAgo = System.currentTimeMillis() - SEVEN_DAYS_MILLIS
 
         val registration = firestore.collection("users")
@@ -187,6 +277,7 @@ class PatientViewRepository(
             .whereGreaterThanOrEqualTo("scheduledTime", sevenDaysAgo)
             .orderBy("scheduledTime", Query.Direction.DESCENDING)
             .addSnapshotListener { snapshot, error ->
+
                 if (error != null) {
                     if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
                         trySend(PatientDataResult.AccessDenied(ACCESS_DENIED_MESSAGE))
@@ -199,12 +290,22 @@ class PatientViewRepository(
                 if (snapshot != null) {
                     val doses = snapshot.documents.mapNotNull { doc ->
                         try {
-                            val medicationName = doc.getString("medicationName") ?: return@mapNotNull null
-                            val dosage = doc.getString("dosage") ?: return@mapNotNull null
-                            val scheduledTime = parseExactLong(doc.get("scheduledTime"))
+                            val medicationName =
+                                doc.getString("medicationName")
+                                    ?: return@mapNotNull null
+
+                            val dosage = doc.getString("dosage")
                                 ?: return@mapNotNull null
-                            val status = doc.getString("status") ?: return@mapNotNull null
+
+                            val scheduledTime =
+                                parseExactLong(doc.get("scheduledTime"))
+                                    ?: return@mapNotNull null
+
+                            val status = doc.getString("status")
+                                ?: return@mapNotNull null
+
                             val rawActionTime = doc.get("actionTime")
+
                             val actionTime = if (rawActionTime != null) {
                                 parseExactLong(rawActionTime)
                             } else {
@@ -219,10 +320,12 @@ class PatientViewRepository(
                                 status = status,
                                 actionTime = actionTime
                             )
+
                         } catch (_: Exception) {
                             null
                         }
                     }
+
                     trySend(PatientDataResult.Success(doses))
                 }
             }
