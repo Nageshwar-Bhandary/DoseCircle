@@ -66,7 +66,6 @@ import coil.compose.rememberAsyncImagePainter
 import com.nagi.dosecircle.DoseCircleApp
 import com.nagi.dosecircle.R
 import com.nagi.dosecircle.data.entity.Medication
-import com.nagi.dosecircle.util.RequestActivityRecognitionPermissionEffect
 import com.nagi.dosecircle.util.RequestNotificationPermissionEffect
 import com.nagi.dosecircle.viewmodel.MedicationListViewModel
 import java.io.File
@@ -85,17 +84,6 @@ fun MedicationListScreen(
     val app = context.applicationContext as? DoseCircleApp
 
     RequestNotificationPermissionEffect()
-
-    RequestActivityRecognitionPermissionEffect(
-        onPermissionResult = { isGranted ->
-            if (isGranted && app != null) {
-                val personId = app.sessionManager.currentPersonId.value
-                if (personId != null) {
-                    app.stepTracker.onPermissionGranted(personId)
-                }
-            }
-        }
-    )
 
     val medications by viewModel.medications.collectAsState()
     var medicationToDelete by remember { mutableStateOf<Medication?>(null) }

@@ -29,29 +29,22 @@ import com.nagi.dosecircle.notifications.fcm.FcmTokenManager
 import com.nagi.dosecircle.notifications.network.CaregiverNotificationClient
 import com.nagi.dosecircle.notifications.worker.MissedSweepWorker
 import com.nagi.dosecircle.session.SessionManager
-import com.nagi.dosecircle.steps.StepSyncWorker
-import com.nagi.dosecircle.steps.StepTracker
 import com.nagi.dosecircle.util.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class DoseCircleApp : Application() {
-
-    private var foregroundActivityCount = 0
 
     override fun onCreate() {
         super.onCreate()
         NotificationHelper.createNotificationChannels(this)
         scheduleMissedSweepWorker()
-        scheduleStepSyncWorker()
+        cancelStepSyncWorker()
 
         // Initialize sessionManager so it starts listening to auth state.
         sessionManager
-
-        setupForegroundStepTracking()
     }
 
     private fun scheduleMissedSweepWorker() {
@@ -66,66 +59,8 @@ class DoseCircleApp : Application() {
         )
     }
 
-    private fun scheduleStepSyncWorker() {
-        val stepSyncWorkRequest =
-            PeriodicWorkRequestBuilder<StepSyncWorker>(15, TimeUnit.MINUTES)
-                .build()
-
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
-            StepSyncWorker.UNIQUE_WORK_NAME,
-            ExistingPeriodicWorkPolicy.KEEP,
-            stepSyncWorkRequest
-        )
-    }
-
-    private fun setupForegroundStepTracking() {
-        // Observe currentPersonId to start/stop tracking when user changes.
-        CoroutineScope(Dispatchers.Main).launch {
-            sessionManager.currentPersonId.collect { personId ->
-                if (personId != null && foregroundActivityCount > 0) {
-                    stepTracker.startForegroundTracking(personId)
-                } else if (personId == null) {
-                    stepTracker.stopForegroundTracking()
-                }
-            }
-        }
-
-        // Track app foreground/background transitions.
-        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: Activity) {
-                foregroundActivityCount++
-                if (foregroundActivityCount == 1) {
-                    val personId = sessionManager.currentPersonId.value
-                    if (personId != null) {
-                        stepTracker.startForegroundTracking(personId)
-                    }
-                }
-            }
-
-            override fun onActivityStopped(activity: Activity) {
-                foregroundActivityCount--
-                if (foregroundActivityCount <= 0) {
-                    foregroundActivityCount = 0
-                    stepTracker.stopForegroundTracking()
-                }
-            }
-
-            override fun onActivityCreated(
-                activity: Activity,
-                savedInstanceState: Bundle?
-            ) {}
-
-            override fun onActivityResumed(activity: Activity) {}
-
-            override fun onActivityPaused(activity: Activity) {}
-
-            override fun onActivitySaveInstanceState(
-                activity: Activity,
-                outState: Bundle
-            ) {}
-
-            override fun onActivityDestroyed(activity: Activity) {}
-        })
+    private fun cancelStepSyncWorker() {
+        WorkManager.getInstance(this).cancelUniqueWork("StepSyncWorker")
     }
 
     val database: AppDatabase by lazy {
@@ -192,10 +127,6 @@ class DoseCircleApp : Application() {
 
     val activityRepository: ActivityRepository by lazy {
         ActivityRepository(database.dailyActivityDao())
-    }
-
-    val stepTracker: StepTracker by lazy {
-        StepTracker(this, activityRepository)
     }
 
     val alarmScheduler: AlarmScheduler by lazy {
