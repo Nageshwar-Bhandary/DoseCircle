@@ -8,6 +8,7 @@ import com.nagi.dosecircle.data.entity.DoseEvent
 import com.nagi.dosecircle.data.entity.DoseStatus
 import com.nagi.dosecircle.data.repository.DoseEventRepository
 import com.nagi.dosecircle.data.repository.MedicationRepository
+import com.nagi.dosecircle.util.DailyAdherence
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,6 +63,12 @@ class HistoryViewModel(
     private val medicationRepository: MedicationRepository,
     private val doseEventRepository: DoseEventRepository
 ) : ViewModel() {
+
+    val weeklyAdherence: StateFlow<List<DailyAdherence>> = createWeeklyAdherenceFlow(
+        currentPersonIdFlow = currentPersonIdFlow,
+        doseEventRepository = doseEventRepository,
+        scope = viewModelScope
+    )
 
     private val _rangeType = MutableStateFlow(HistoryRangeType.DAILY)
     val rangeType: StateFlow<HistoryRangeType> = _rangeType.asStateFlow()

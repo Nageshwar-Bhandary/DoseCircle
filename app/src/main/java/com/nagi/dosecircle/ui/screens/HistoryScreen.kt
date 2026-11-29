@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nagi.dosecircle.data.entity.DoseStatus
+import com.nagi.dosecircle.ui.components.AdherenceChart
 import com.nagi.dosecircle.viewmodel.HistoryDoseItem
 import com.nagi.dosecircle.viewmodel.HistoryRangeType
 import com.nagi.dosecircle.viewmodel.HistoryViewModel
@@ -67,6 +68,7 @@ fun HistoryScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val weeklyAdherence by viewModel.weeklyAdherence.collectAsState()
 
     Scaffold(
         topBar = {
@@ -164,6 +166,26 @@ fun HistoryScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 4.dp)
             )
+
+            // Weekly Adherence Chart Card
+            Card(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                ),
+                border = BorderStroke(1.dp, GlassCardBorder),
+                elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+            ) {
+                AdherenceChart(
+                    dailyData = weeklyAdherence,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
 
             // Content List or Empty State
             if (uiState.groupedEvents.isEmpty()) {
