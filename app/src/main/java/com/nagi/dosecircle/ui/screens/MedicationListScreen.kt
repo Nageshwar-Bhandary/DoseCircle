@@ -1,4 +1,3 @@
-
 package com.nagi.dosecircle.ui.screens
 
 import androidx.compose.foundation.BorderStroke
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,11 +22,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -58,18 +53,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.rememberAsyncImagePainter
 import com.nagi.dosecircle.DoseCircleApp
-import com.nagi.dosecircle.R
 import com.nagi.dosecircle.data.entity.Medication
 import com.nagi.dosecircle.util.RefillPrediction
 import com.nagi.dosecircle.util.RequestNotificationPermissionEffect
-import com.nagi.dosecircle.viewmodel.MedicationListItem
 import com.nagi.dosecircle.viewmodel.MedicationListViewModel
 import java.io.File
 import java.time.format.DateTimeFormatter
@@ -270,7 +262,14 @@ fun MedicationListScreen(
                         },
                         modifier = if (seniorMode) Modifier.height(56.dp) else Modifier
                     ) {
-                        Text("Refill", style = if (seniorMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
+                        Text(
+                            "Refill",
+                            style = if (seniorMode) {
+                                MaterialTheme.typography.titleMedium
+                            } else {
+                                MaterialTheme.typography.labelLarge
+                            }
+                        )
                     }
                 },
                 dismissButton = {
@@ -282,7 +281,14 @@ fun MedicationListScreen(
                         },
                         modifier = if (seniorMode) Modifier.height(56.dp) else Modifier
                     ) {
-                        Text("Cancel", style = if (seniorMode) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge)
+                        Text(
+                            "Cancel",
+                            style = if (seniorMode) {
+                                MaterialTheme.typography.titleMedium
+                            } else {
+                                MaterialTheme.typography.labelLarge
+                            }
+                        )
                     }
                 }
             )
@@ -337,12 +343,18 @@ fun MedicationItemCard(
     modifier: Modifier = Modifier
 ) {
     val isOutOfStock = medication.stockCount == 0
+
     val isLowStock =
         !isOutOfStock && medication.stockCount <= medication.lowStockThreshold
 
-    val isRefillSoon = !isOutOfStock && !isLowStock && (refillPrediction is RefillPrediction.RunsOut && refillPrediction.daysLeft <= 5)
+    val isRefillSoon =
+        !isOutOfStock &&
+                !isLowStock &&
+                (refillPrediction is RefillPrediction.RunsOut &&
+                        refillPrediction.daysLeft <= 5)
 
-    val runOutDateFormatter = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
+    val runOutDateFormatter =
+        remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
 
     Card(
         onClick = onClick,
@@ -387,7 +399,9 @@ fun MedicationItemCard(
                             imageVector = Icons.Default.Info,
                             contentDescription = "Pill icon",
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(if (seniorMode) 32.dp else 28.dp)
+                            modifier = Modifier.size(
+                                if (seniorMode) 32.dp else 28.dp
+                            )
                         )
                     }
                 }
@@ -397,9 +411,10 @@ fun MedicationItemCard(
                 Column(
                     modifier = Modifier.weight(1f)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+                    // Medication name and badge are now vertically arranged.
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
                             text = medication.name,
@@ -414,7 +429,6 @@ fun MedicationItemCard(
                                         color = MaterialTheme.colorScheme.error,
                                         shape = RoundedCornerShape(4.dp)
                                     )
-                                    .wrapContentWidth(unbounded = true)
                                     .padding(
                                         horizontal = 6.dp,
                                         vertical = 2.dp
@@ -434,7 +448,6 @@ fun MedicationItemCard(
                                         color = Color(0xFFFF9800),
                                         shape = RoundedCornerShape(4.dp)
                                     )
-                                    .wrapContentWidth(unbounded = true)
                                     .padding(
                                         horizontal = 6.dp,
                                         vertical = 2.dp
@@ -454,7 +467,6 @@ fun MedicationItemCard(
                                         color = Color(0xFFFF9800),
                                         shape = RoundedCornerShape(4.dp)
                                     )
-                                    .wrapContentWidth(unbounded = true)
                                     .padding(
                                         horizontal = 6.dp,
                                         vertical = 2.dp
@@ -494,8 +506,10 @@ fun MedicationItemCard(
 
                     val predictionText = when (refillPrediction) {
                         is RefillPrediction.OutOfStock -> "Out of stock"
-                        is RefillPrediction.RunsOut -> "Runs out around ${refillPrediction.date.format(runOutDateFormatter)} (${refillPrediction.daysLeft} days left)"
-                        is RefillPrediction.CourseEndsFirst -> "Course ends before stock runs out"
+                        is RefillPrediction.RunsOut ->
+                            "Runs out around ${refillPrediction.date.format(runOutDateFormatter)} (${refillPrediction.daysLeft} days left)"
+                        is RefillPrediction.CourseEndsFirst ->
+                            "Course ends before stock runs out"
                         is RefillPrediction.NoSchedule -> null
                     }
 
@@ -504,7 +518,11 @@ fun MedicationItemCard(
                         Text(
                             text = predictionText,
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (isOutOfStock || (refillPrediction is RefillPrediction.RunsOut && refillPrediction.daysLeft <= 5)) {
+                            color = if (
+                                isOutOfStock ||
+                                (refillPrediction is RefillPrediction.RunsOut &&
+                                        refillPrediction.daysLeft <= 5)
+                            ) {
                                 MaterialTheme.colorScheme.error
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -530,6 +548,7 @@ fun MedicationItemCard(
 
             if (seniorMode) {
                 Spacer(modifier = Modifier.height(12.dp))
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -556,7 +575,10 @@ fun MedicationItemCard(
                     OutlinedButton(
                         onClick = onDeleteClick,
                         shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                        border = BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.error
+                        ),
                         colors = ButtonDefaults.outlinedButtonColors(
                             contentColor = MaterialTheme.colorScheme.error
                         ),
@@ -570,7 +592,9 @@ fun MedicationItemCard(
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(20.dp)
                         )
+
                         Spacer(modifier = Modifier.width(6.dp))
+
                         Text(
                             "Delete",
                             style = MaterialTheme.typography.titleMedium,
