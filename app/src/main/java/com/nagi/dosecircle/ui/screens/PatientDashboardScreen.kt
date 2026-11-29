@@ -1,3 +1,4 @@
+
 package com.nagi.dosecircle.ui.screens
 
 import androidx.compose.foundation.background
@@ -30,6 +31,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,8 +41,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nagi.dosecircle.data.repository.PatientDoseEvent
 import com.nagi.dosecircle.data.repository.PatientMedication
+import com.nagi.dosecircle.util.RefillPrediction
+import com.nagi.dosecircle.util.predictRunOut
 import com.nagi.dosecircle.viewmodel.PatientDashboardViewModel
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -57,6 +65,48 @@ fun PatientDashboardScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
+
+    val predictions = remember(state.medications) {
+        state.medications.mapNotNull { medication ->
+            try {
+                if (medication.scheduleIsActive != true) {
+                    return@mapNotNull null
+                }
+
+                val daysCount = medication.scheduleDaysCount
+                    ?: return@mapNotNull null
+
+                val timesPerDay = medication.times.size
+
+                if (daysCount !in 1..7 || timesPerDay <= 0) {
+                    return@mapNotNull null
+                }
+
+                val endDate = medication.scheduleEndDate?.let { millis ->
+                    Instant.ofEpochMilli(millis)
+                        .atZone(ZoneId.systemDefault())
+                        .toLocalDate()
+                }
+
+                val result = predictRunOut(
+                    stockCount = medication.stockCount,
+                    timesPerDay = timesPerDay,
+                    daysOfWeekCount = daysCount,
+                    today = LocalDate.now(),
+                    endDate = endDate
+                )
+
+                medication.id to result
+            } catch (_: Exception) {
+                null
+            }
+        }.toMap()
+    }
+
+    val soonMedications = state.medications.filter { medication ->
+        val result = predictions[medication.id]
+        result is RefillPrediction.RunsOut && result.daysLeft <= 5
+    }
 
     Scaffold(
         topBar = {
@@ -136,6 +186,37 @@ fun PatientDashboardScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    if (soonMedications.isNotEmpty()) {
+                        item(key = "refill_summary") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "Needs refill soon",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = soonMedications.joinToString {
+                                            it.name
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Today's counts
                     item(key = "today_counts") {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,7 +267,7 @@ fun PatientDashboardScreen(
                         }
                     }
 
-                    // Missed doses section (red-highlighted)
+                    // Missed doses
                     if (state.missedDoses.isNotEmpty()) {
                         item(key = "missed_header") {
                             Text(
@@ -201,7 +282,7 @@ fun PatientDashboardScreen(
                         }
                     }
 
-                    // Recent doses section
+                    // Recent doses
                     item(key = "recent_header") {
                         Text(
                             text = "Recent doses",
@@ -209,6 +290,7 @@ fun PatientDashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
+
                     if (state.recentDoses.isEmpty()) {
                         item(key = "recent_empty") {
                             Text(
@@ -223,7 +305,7 @@ fun PatientDashboardScreen(
                         }
                     }
 
-                    // Medicines section
+                    // Medicines
                     item(key = "medicines_header") {
                         Text(
                             text = "Medicines",
@@ -231,6 +313,7 @@ fun PatientDashboardScreen(
                             fontWeight = FontWeight.Bold
                         )
                     }
+
                     if (state.medications.isEmpty()) {
                         item(key = "medicines_empty") {
                             Text(
@@ -240,8 +323,11 @@ fun PatientDashboardScreen(
                             )
                         }
                     } else {
-                        items(state.medications, key = { "med_${it.id}" }) { med ->
-                            PatientMedicationCard(medication = med)
+                        items(state.medications, key = { "med_${it.id}" }) { medication ->
+                            PatientMedicationCard(
+                                medication = medication,
+                                prediction = predictions[medication.id]
+                            )
                         }
                     }
                 }
@@ -381,7 +467,10 @@ private fun RecentDoseCard(dose: PatientDoseEvent) {
 }
 
 @Composable
-private fun PatientMedicationCard(medication: PatientMedication) {
+private fun PatientMedicationCard(
+    medication: PatientMedication,
+    prediction: RefillPrediction?
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -447,7 +536,53 @@ private fun PatientMedicationCard(medication: PatientMedication) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            when (val result = prediction) {
+                is RefillPrediction.RunsOut -> {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Runs out around ${
+                            result.date.format(DateTimeFormatter.ofPattern("d MMM"))
+                        } (${result.daysLeft} days left)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (result.daysLeft <= 5) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        RefillSoonBadge()
+                    }
+                }
+
+                RefillPrediction.OutOfStock -> {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Out of stock",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                else -> Unit
+            }
         }
+    }
+}
+
+@Composable
+private fun RefillSoonBadge() {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(ColorMissed)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = "Refill soon",
+            color = Color.White,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
