@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -413,6 +414,7 @@ fun MedicationItemCard(
                                         color = MaterialTheme.colorScheme.error,
                                         shape = RoundedCornerShape(4.dp)
                                     )
+                                    .wrapContentWidth(unbounded = true)
                                     .padding(
                                         horizontal = 6.dp,
                                         vertical = 2.dp
@@ -432,6 +434,7 @@ fun MedicationItemCard(
                                         color = Color(0xFFFF9800),
                                         shape = RoundedCornerShape(4.dp)
                                     )
+                                    .wrapContentWidth(unbounded = true)
                                     .padding(
                                         horizontal = 6.dp,
                                         vertical = 2.dp
@@ -451,6 +454,7 @@ fun MedicationItemCard(
                                         color = Color(0xFFFF9800),
                                         shape = RoundedCornerShape(4.dp)
                                     )
+                                    .wrapContentWidth(unbounded = true)
                                     .padding(
                                         horizontal = 6.dp,
                                         vertical = 2.dp
