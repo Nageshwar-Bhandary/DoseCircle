@@ -66,9 +66,13 @@ import coil.compose.rememberAsyncImagePainter
 import com.nagi.dosecircle.DoseCircleApp
 import com.nagi.dosecircle.R
 import com.nagi.dosecircle.data.entity.Medication
+import com.nagi.dosecircle.util.RefillPrediction
 import com.nagi.dosecircle.util.RequestNotificationPermissionEffect
+import com.nagi.dosecircle.viewmodel.MedicationListItem
 import com.nagi.dosecircle.viewmodel.MedicationListViewModel
 import java.io.File
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +89,7 @@ fun MedicationListScreen(
 
     RequestNotificationPermissionEffect()
 
-    val medications by viewModel.medications.collectAsState()
+    val medicationItems by viewModel.medicationItems.collectAsState()
     var medicationToDelete by remember { mutableStateOf<Medication?>(null) }
     var medicationToRefill by remember { mutableStateOf<Medication?>(null) }
     var refillQuantityText by remember { mutableStateOf("") }
@@ -129,7 +133,7 @@ fun MedicationListScreen(
         modifier = modifier
     ) { innerPadding ->
 
-        if (medications.isEmpty()) {
+        if (medicationItems.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -153,20 +157,21 @@ fun MedicationListScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(
-                    items = medications,
-                    key = { medication -> "medication_${medication.id}" }
-                ) { medication ->
+                    items = medicationItems,
+                    key = { item -> "medication_${item.medication.id}" }
+                ) { item ->
                     MedicationItemCard(
-                        medication = medication,
+                        medication = item.medication,
+                        refillPrediction = item.refillPrediction,
                         seniorMode = seniorMode,
                         onClick = {
-                            onNavigateToEditMedication(medication.id)
+                            onNavigateToEditMedication(item.medication.id)
                         },
                         onDeleteClick = {
-                            medicationToDelete = medication
+                            medicationToDelete = item.medication
                         },
                         onRefillClick = {
-                            medicationToRefill = medication
+                            medicationToRefill = item.medication
                             refillQuantityText = ""
                             refillErrorText = null
                         }
@@ -326,12 +331,17 @@ fun MedicationItemCard(
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onRefillClick: () -> Unit,
+    refillPrediction: RefillPrediction = RefillPrediction.NoSchedule,
     seniorMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isOutOfStock = medication.stockCount == 0
     val isLowStock =
         !isOutOfStock && medication.stockCount <= medication.lowStockThreshold
+
+    val isRefillSoon = !isOutOfStock && !isLowStock && (refillPrediction is RefillPrediction.RunsOut && refillPrediction.daysLeft <= 5)
+
+    val runOutDateFormatter = remember { DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()) }
 
     Card(
         onClick = onClick,
@@ -434,6 +444,25 @@ fun MedicationItemCard(
                                     fontWeight = FontWeight.Bold
                                 )
                             }
+                        } else if (isRefillSoon) {
+                            Box(
+                                modifier = Modifier
+                                    .background(
+                                        color = Color(0xFFFF9800),
+                                        shape = RoundedCornerShape(4.dp)
+                                    )
+                                    .padding(
+                                        horizontal = 6.dp,
+                                        vertical = 2.dp
+                                    )
+                            ) {
+                                Text(
+                                    text = "Refill soon",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
 
@@ -458,6 +487,26 @@ fun MedicationItemCard(
                             MaterialTheme.colorScheme.onSurfaceVariant
                         }
                     )
+
+                    val predictionText = when (refillPrediction) {
+                        is RefillPrediction.OutOfStock -> "Out of stock"
+                        is RefillPrediction.RunsOut -> "Runs out around ${refillPrediction.date.format(runOutDateFormatter)} (${refillPrediction.daysLeft} days left)"
+                        is RefillPrediction.CourseEndsFirst -> "Course ends before stock runs out"
+                        is RefillPrediction.NoSchedule -> null
+                    }
+
+                    if (predictionText != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = predictionText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isOutOfStock || (refillPrediction is RefillPrediction.RunsOut && refillPrediction.daysLeft <= 5)) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
                 }
 
                 if (!seniorMode) {
