@@ -102,7 +102,7 @@ fun HistoryScreen(
         containerColor = Color(0xFFF1EEFF),
         modifier = modifier
     ) { innerPadding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(
@@ -110,123 +110,131 @@ fun HistoryScreen(
                     end = innerPadding.calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
                     top = innerPadding.calculateTopPadding(),
                     bottom = innerPadding.calculateBottomPadding()
-                )
+                ),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             // Compact Segmented selector (Daily, Weekly, Monthly)
-            RangeSelector(
-                selectedRange = uiState.rangeType,
-                onRangeSelected = { viewModel.setRangeType(it) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 2.dp)
-            )
-
-            // Compact Date navigation row (for Daily and Monthly) or Range Label
-            if (uiState.rangeType != HistoryRangeType.WEEKLY) {
-                DateNavigationRow(
-                    label = uiState.rangeLabel,
-                    onPrevious = {
-                        if (uiState.rangeType == HistoryRangeType.DAILY) {
-                            viewModel.previousDay()
-                        } else {
-                            viewModel.previousMonth()
-                        }
-                    },
-                    onNext = {
-                        if (uiState.rangeType == HistoryRangeType.DAILY) {
-                            viewModel.nextDay()
-                        } else {
-                            viewModel.nextMonth()
-                        }
-                    },
+            item(key = "range_selector") {
+                RangeSelector(
+                    selectedRange = uiState.rangeType,
+                    onRangeSelected = { viewModel.setRangeType(it) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 1.dp)
-                )
-            } else {
-                Text(
-                    text = uiState.rangeLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF8175C9),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 3.dp),
-                    textAlign = TextAlign.Center
+                        .padding(horizontal = 16.dp, vertical = 2.dp)
                 )
             }
 
-            // Compact History Summary Card (Adherence % & Metrics)
-            HistorySummaryCard(
-                takenCount = uiState.takenCount,
-                skippedCount = uiState.skippedCount,
-                missedCount = uiState.missedCount,
-                adherencePercentage = uiState.adherencePercentage,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
-            )
+            // Compact Date navigation row (for Daily and Monthly) or Range Label
+            item(key = "date_navigation") {
+                if (uiState.rangeType != HistoryRangeType.WEEKLY) {
+                    DateNavigationRow(
+                        label = uiState.rangeLabel,
+                        onPrevious = {
+                            if (uiState.rangeType == HistoryRangeType.DAILY) {
+                                viewModel.previousDay()
+                            } else {
+                                viewModel.previousMonth()
+                            }
+                        },
+                        onNext = {
+                            if (uiState.rangeType == HistoryRangeType.DAILY) {
+                                viewModel.nextDay()
+                            } else {
+                                viewModel.nextMonth()
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 1.dp)
+                    )
+                } else {
+                    Text(
+                        text = uiState.rangeLabel,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF8175C9),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 3.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
 
-            // Weekly Adherence Chart Card
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = Color.White
-                ),
-                border = BorderStroke(1.dp, GlassCardBorder),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
-            ) {
-                AdherenceChart(
-                    dailyData = weeklyAdherence,
+            // Compact History Summary Card (Adherence % & Metrics)
+            item(key = "summary_card") {
+                HistorySummaryCard(
+                    takenCount = uiState.takenCount,
+                    skippedCount = uiState.skippedCount,
+                    missedCount = uiState.missedCount,
+                    adherencePercentage = uiState.adherencePercentage,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
                 )
+            }
+
+            // Weekly Adherence Chart Card
+            item(key = "adherence_chart") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Color.White
+                    ),
+                    border = BorderStroke(1.dp, GlassCardBorder),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp)
+                ) {
+                    AdherenceChart(
+                        dailyData = weeklyAdherence,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    )
+                }
             }
 
             // Content List or Empty State
             if (uiState.groupedEvents.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No history yet.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color(0xFF6B6687),
-                        textAlign = TextAlign.Center
-                    )
+                item(key = "empty_history") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No history yet.",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = Color(0xFF6B6687),
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = 2.dp,
-                        bottom = 12.dp
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    uiState.groupedEvents.forEach { group ->
-                        item(key = "header_${group.date}") {
-                            Text(
-                                text = group.dateHeader,
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF6554F0),
-                                modifier = Modifier.padding(start = 2.dp, top = 6.dp, bottom = 2.dp)
-                            )
-                        }
+                uiState.groupedEvents.forEach { group ->
+                    item(key = "header_${group.date}") {
+                        Text(
+                            text = group.dateHeader,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF6554F0),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 4.dp)
+                        )
+                    }
 
-                        items(group.items, key = { it.doseEvent.id }) { item ->
-                            HistoryItemCard(item = item)
-                        }
+                    items(group.items, key = { it.doseEvent.id }) { item ->
+                        HistoryItemCard(
+                            item = item,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 2.dp)
+                        )
                     }
                 }
             }
