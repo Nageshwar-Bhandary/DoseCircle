@@ -232,6 +232,8 @@ npm test
    - Device manufacturers with aggressive power-management implementations (such as realme / OPPO ColorOS, Xiaomi MIUI / HyperOS, OnePlus OxygenOS, Huawei EMUI, Samsung One UI) restrict background processes and alarms. To ensure reliable alarm delivery and background synchronization, users on these devices may need to configure DoseCircle's app info settings to set Battery usage to **"Unrestricted"** and enable **"Auto-start"** / **"Allow background activity"**.
 9. **Room Database Schema Migrations**:
    - The local Room SQLite database maintains a versioned schema export (`app/schemas/com.nagi.dosecircle.data.database.AppDatabase/`). Any changes to Room entities or database structure require incrementing the database version in `AppDatabase.kt` and writing an explicit `Migration` path to prevent runtime crashes or data loss during app updates.
+10. **User Profile Local Storage**:
+    - In the current implementation, user profile information is stored locally on the device using SharedPreferences, with data separated by Firebase UID. Profile data is currently not encrypted, and profile information is not currently synced to the cloud or shared with caregivers.
 
 ---
 
