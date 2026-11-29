@@ -43,10 +43,10 @@ DoseCircle bridges the gap between patient medication adherence and caregiver pe
   - Email & Password sign-up and sign-in with Firebase Authentication.
   - Google Sign-In using Android Credential Manager (`GoogleAuthClient`).
   - Password reset via Firebase Authentication.
+- [x] **Weekly adherence chart**: Visual charts and weekly/monthly adherence percentage analytics.
 
 ### Optional & Planned Features
 - [ ] **Prescription OCR via ML Kit**: Automatic extraction of medication name, dosage, and frequency from prescription images.
-- [ ] **Activity Analytics & Trends**: Visual charts and weekly/monthly adherence percentage analytics.
 - [ ] **PDF Reports**: Exportable medication and adherence reports for sharing with healthcare providers.
 - [ ] **App Theme**: Comprehensive dynamic color theming, healthcare-specific palettes, and dark mode customization.
 
