@@ -44,9 +44,6 @@ DoseCircle bridges the gap between patient medication adherence and caregiver pe
   - Google Sign-In using Android Credential Manager (`GoogleAuthClient`).
   - Password reset via Firebase Authentication.
 
-### Pending Real-Device Testing
-- **Activity Screen (PR #20)**: Dedicated UI screen displaying daily activity, hardware step counter tracking (`SensorManager`), and step goals. Implementation is submitted in PR #20 and is awaiting real-device hardware verification before merging into `main`.
-
 ### Optional & Planned Features
 - [ ] **Prescription OCR via ML Kit**: Automatic extraction of medication name, dosage, and frequency from prescription images.
 - [ ] **Activity Analytics & Trends**: Visual charts and weekly/monthly adherence percentage analytics.
@@ -64,7 +61,6 @@ DoseCircle bridges the gap between patient medication adherence and caregiver pe
 - **Background Scheduling**:
   - `AlarmManager`: Exact alarms for dose reminders.
   - `WorkManager`: Background periodic sync (`MissedSweepWorker`) and retry queues (`MissedDoseNotificationRetryWorker`).
-  - `SensorManager`: Hardware step counter sensor for pedometer activity tracking.
 - **Backend & Cloud Infrastructure**:
   - **Firebase Authentication**: User identity with Email/Password and Google Credential Manager integration.
   - **Cloud Firestore**: Real-time cloud database for user profiles, medications, dose events, invite codes, and caregiver links (`asia-south1` Mumbai).
