@@ -22,6 +22,7 @@ import com.nagi.dosecircle.data.repository.FirestoreSyncRepository
 import com.nagi.dosecircle.data.repository.MedicationRepository
 import com.nagi.dosecircle.data.repository.PatientViewRepository
 import com.nagi.dosecircle.data.repository.PersonRepository
+import com.nagi.dosecircle.data.repository.ProfileRepository
 import com.nagi.dosecircle.data.repository.RestoreRepository
 import com.nagi.dosecircle.data.repository.SettingsRepository
 import com.nagi.dosecircle.notifications.alarm.AlarmScheduler
@@ -156,6 +157,10 @@ class DoseCircleApp : Application() {
 
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepository(this)
+    }
+
+    val profileRepository: ProfileRepository by lazy {
+        ProfileRepository(this)
     }
 
     val sessionManager: SessionManager by lazy {
