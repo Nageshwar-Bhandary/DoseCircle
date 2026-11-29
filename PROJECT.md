@@ -32,6 +32,19 @@ An Android application built using Kotlin, Jetpack Compose and MVVM architecture
 - Do not overwrite existing working code unnecessarily.
 - Test the project after meaningful changes.
 
+## Git and GitHub Rules
+- Never run `git push`.
+- Never push to any remote repository. Pushing is always handled by me.
+- Never commit directly to the `main` branch.
+- Make code changes only when explicitly requested.
+- Make local commits only when explicitly requested.
+- Local commits are allowed only on the current feature branch.
+- All changes intended for `main` must go through a Pull Request.
+- Never merge Pull Requests unless I explicitly request it.
+- Before starting work, check the current Git branch.
+- Never switch branches or create branches without my permission.
+- Never modify Git remotes, GitHub settings, or branch protection rules without my permission.
+
 ## MVP Development Roadmap
 
 ### Phase 1: Core Features
