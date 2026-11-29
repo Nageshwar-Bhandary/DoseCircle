@@ -54,6 +54,7 @@ import com.nagi.dosecircle.ui.screens.FamilyScreen
 import com.nagi.dosecircle.ui.screens.HistoryScreen
 import com.nagi.dosecircle.ui.screens.MedicationListScreen
 import com.nagi.dosecircle.ui.screens.PatientDashboardScreen
+import com.nagi.dosecircle.ui.screens.ProfileScreen
 import com.nagi.dosecircle.ui.screens.SettingsScreen
 import com.nagi.dosecircle.ui.screens.SignInScreen
 import com.nagi.dosecircle.ui.theme.DoseCircleTheme
@@ -64,6 +65,7 @@ import com.nagi.dosecircle.viewmodel.DashboardViewModel
 import com.nagi.dosecircle.viewmodel.HistoryViewModel
 import com.nagi.dosecircle.viewmodel.MedicationListViewModel
 import com.nagi.dosecircle.viewmodel.PatientDashboardViewModel
+import com.nagi.dosecircle.viewmodel.ProfileViewModel
 import kotlinx.coroutines.launch
 
 sealed class BottomNavItem(
@@ -223,6 +225,23 @@ class MainActivity : ComponentActivity() {
                             composable("settings") {
                                 SettingsScreen(
                                     settingsRepository = app.settingsRepository,
+                                    onNavigateBack = {
+                                        navController.popBackStack()
+                                    },
+                                    onNavigateToProfile = {
+                                        navController.navigate("profile")
+                                    }
+                                )
+                            }
+
+                            composable("profile") {
+                                val viewModel: ProfileViewModel = viewModel(
+                                    factory = ProfileViewModel.provideFactory(app)
+                                )
+
+                                ProfileScreen(
+                                    viewModel = viewModel,
+                                    seniorMode = seniorMode,
                                     onNavigateBack = {
                                         navController.popBackStack()
                                     }
