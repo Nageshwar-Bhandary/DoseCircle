@@ -4,6 +4,8 @@ package com.nagi.dosecircle.data.repository
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.nagi.dosecircle.data.model.SharedProfile
+import com.nagi.dosecircle.data.model.parseSharedProfile
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
@@ -40,9 +42,17 @@ data class PatientDoseEvent(
     val actionTime: Long?
 )
 
-class PatientViewRepository(
-    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
+data class PatientUserInfo(
+    val displayName: String = "",
+    val sharedProfile: SharedProfile? = null
+)
+
+open class PatientViewRepository(
+    private val firestore: FirebaseFirestore? = null
 ) {
+    private val db: FirebaseFirestore
+        get() = firestore ?: FirebaseFirestore.getInstance()
+
     companion object {
         private const val SEVEN_DAYS_MILLIS = 7L * 24L * 60L * 60L * 1000L
         private const val ACCESS_DENIED_MESSAGE = "You no longer have access."
@@ -144,11 +154,11 @@ class PatientViewRepository(
         }
     }
 
-    fun observePatient(
+    open fun observePatient(
         patientUid: String
-    ): Flow<PatientDataResult<String>> = callbackFlow {
+    ): Flow<PatientDataResult<PatientUserInfo>> = callbackFlow {
 
-        val registration = firestore.collection("users")
+        val registration = db.collection("users")
             .document(patientUid)
             .addSnapshotListener { snapshot, error ->
 
@@ -156,7 +166,7 @@ class PatientViewRepository(
                     if (error.code == FirebaseFirestoreException.Code.PERMISSION_DENIED) {
                         trySend(PatientDataResult.AccessDenied(ACCESS_DENIED_MESSAGE))
                     } else {
-                        trySend(PatientDataResult.Success(""))
+                        trySend(PatientDataResult.Success(PatientUserInfo()))
                     }
                     return@addSnapshotListener
                 }
@@ -167,17 +177,23 @@ class PatientViewRepository(
                     ""
                 }
 
-                trySend(PatientDataResult.Success(displayName))
+                val sharedProfile = try {
+                    parseSharedProfile(snapshot?.get("sharedProfile"))
+                } catch (_: Exception) {
+                    null
+                }
+
+                trySend(PatientDataResult.Success(PatientUserInfo(displayName, sharedProfile)))
             }
 
         awaitClose { registration.remove() }
     }
 
-    fun observeMedications(
+    open fun observeMedications(
         patientUid: String
     ): Flow<PatientDataResult<List<PatientMedication>>> = callbackFlow {
 
-        val registration = firestore.collection("users")
+        val registration = db.collection("users")
             .document(patientUid)
             .collection("medications")
             .addSnapshotListener { snapshot, error ->
@@ -265,13 +281,13 @@ class PatientViewRepository(
         awaitClose { registration.remove() }
     }
 
-    fun observeRecentDoses(
+    open fun observeRecentDoses(
         patientUid: String
     ): Flow<PatientDataResult<List<PatientDoseEvent>>> = callbackFlow {
 
         val sevenDaysAgo = System.currentTimeMillis() - SEVEN_DAYS_MILLIS
 
-        val registration = firestore.collection("users")
+        val registration = db.collection("users")
             .document(patientUid)
             .collection("doseEvents")
             .whereGreaterThanOrEqualTo("scheduledTime", sevenDaysAgo)

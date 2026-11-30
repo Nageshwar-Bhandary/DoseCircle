@@ -6,6 +6,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.nagi.dosecircle.DoseCircleApp
 import com.nagi.dosecircle.data.model.UserProfile
 import com.nagi.dosecircle.data.repository.ProfileRepository
+import com.nagi.dosecircle.data.repository.ProfileShareRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +31,7 @@ data class ProfileUiState(
     val doctorName: String = "",
     val doctorPhone: String = "",
     val notes: String = "",
+    val isSharingEnabled: Boolean = false,
 
     val heightError: String? = null,
     val weightError: String? = null,
@@ -45,6 +47,7 @@ data class ProfileUiState(
 
 class ProfileViewModel(
     private val profileRepository: ProfileRepository,
+    private val profileShareRepository: ProfileShareRepository? = null,
     private val firebaseDisplayNameProvider: () -> String? = {
         try {
             FirebaseAuth.getInstance().currentUser?.displayName
@@ -68,6 +71,7 @@ class ProfileViewModel(
      */
     fun loadProfile() {
         val saved = profileRepository.getProfile()
+        val isSharing = profileRepository.isSharingEnabled()
         val firebaseDisplayName = firebaseDisplayNameProvider()?.trim().orEmpty()
         val initialName = if (saved.fullName.isNotBlank()) {
             saved.fullName
@@ -93,6 +97,7 @@ class ProfileViewModel(
                 doctorName = saved.doctorName,
                 doctorPhone = saved.doctorPhone,
                 notes = saved.notes,
+                isSharingEnabled = isSharing,
                 dobError = null,
                 heightError = null,
                 weightError = null,
@@ -190,6 +195,23 @@ class ProfileViewModel(
     }
 
     /**
+     * Toggles caregiver profile sharing ON or OFF.
+     * When ON: immediately publishes the current saved profile to Firestore.
+     * When OFF: immediately deletes the `sharedProfile` field from Firestore.
+     */
+    fun onSharingToggle(enabled: Boolean) {
+        profileRepository.setSharingEnabled(enabled)
+        _uiState.update { it.copy(isSharingEnabled = enabled) }
+        if (enabled) {
+            val saved = profileRepository.getProfile()
+            val currentAge = calculateAge(saved.dateOfBirth)
+            profileShareRepository?.publishSharedProfile(saved, currentAge)
+        } else {
+            profileShareRepository?.deleteSharedProfile()
+        }
+    }
+
+    /**
      * Validates and saves the profile.
      * Prevents accidental repeated saves while an operation is already in progress.
      * Does not save invalid values.
@@ -239,6 +261,10 @@ class ProfileViewModel(
         )
 
         val success = profileRepository.saveProfile(profile)
+        if (success && profileRepository.isSharingEnabled()) {
+            val currentAge = calculateAge(profile.dateOfBirth)
+            profileShareRepository?.publishSharedProfile(profile, currentAge)
+        }
         _uiState.update {
             it.copy(
                 isSaving = false,
@@ -353,6 +379,7 @@ class ProfileViewModel(
                     if (modelClass.isAssignableFrom(ProfileViewModel::class.java)) {
                         return ProfileViewModel(
                             profileRepository = app.profileRepository,
+                            profileShareRepository = app.profileShareRepository,
                             firebaseDisplayNameProvider = { app.authRepository.currentUser?.displayName }
                         ) as T
                     }

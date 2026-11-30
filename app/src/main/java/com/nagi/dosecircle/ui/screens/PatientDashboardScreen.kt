@@ -2,6 +2,7 @@
 package com.nagi.dosecircle.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,7 +34,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.nagi.dosecircle.data.model.SharedProfile
 import com.nagi.dosecircle.data.repository.PatientDoseEvent
 import com.nagi.dosecircle.data.repository.PatientMedication
 import com.nagi.dosecircle.util.RefillPrediction
@@ -161,23 +167,6 @@ fun PatientDashboardScreen(
                 }
             }
 
-            state.recentDoses.isEmpty() && state.medications.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No medications or dose history available yet.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-
             else -> {
                 LazyColumn(
                     modifier = Modifier
@@ -186,6 +175,10 @@ fun PatientDashboardScreen(
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
+                    item(key = "patient_profile") {
+                        PatientProfileSection(sharedProfile = state.sharedProfile)
+                    }
+
                     if (soonMedications.isNotEmpty()) {
                         item(key = "refill_summary") {
                             Card(
@@ -217,117 +210,135 @@ fun PatientDashboardScreen(
                         }
                     }
 
-                    // Today's counts
-                    item(key = "today_counts") {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.recentDoses.isEmpty() && state.medications.isEmpty()) {
+                        item(key = "empty_meds_doses") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "No medications or dose history available yet.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        // Today's counts
+                        item(key = "today_counts") {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    text = "Today's Summary",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CountCard("Taken", state.takenToday, ColorTaken, Modifier.weight(1f))
+                                    CountCard("Skipped", state.skippedToday, ColorSkipped, Modifier.weight(1f))
+                                    CountCard("Missed", state.missedToday, ColorMissed, Modifier.weight(1f))
+                                    CountCard("Pending", state.pendingToday, ColorPending, Modifier.weight(1f))
+                                }
+                            }
+                        }
+
+                        // 7-day adherence
+                        item(key = "adherence") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "7-Day Adherence",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "${state.adherencePercent}%",
+                                        style = MaterialTheme.typography.headlineSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+
+                        // Missed doses
+                        if (state.missedDoses.isNotEmpty()) {
+                            item(key = "missed_header") {
+                                Text(
+                                    text = "Missed doses",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ColorMissed
+                                )
+                            }
+                            items(state.missedDoses, key = { "missed_${it.id}" }) { dose ->
+                                MissedDoseCard(dose = dose)
+                            }
+                        }
+
+                        // Recent doses
+                        item(key = "recent_header") {
                             Text(
-                                text = "Today's Summary",
+                                text = "Recent doses",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                CountCard("Taken", state.takenToday, ColorTaken, Modifier.weight(1f))
-                                CountCard("Skipped", state.skippedToday, ColorSkipped, Modifier.weight(1f))
-                                CountCard("Missed", state.missedToday, ColorMissed, Modifier.weight(1f))
-                                CountCard("Pending", state.pendingToday, ColorPending, Modifier.weight(1f))
-                            }
                         }
-                    }
 
-                    // 7-day adherence
-                    item(key = "adherence") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
+                        if (state.recentDoses.isEmpty()) {
+                            item(key = "recent_empty") {
                                 Text(
-                                    text = "7-Day Adherence",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "${state.adherencePercent}%",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.primary
+                                    text = "No doses recorded in the last 7 days.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                        } else {
+                            items(state.recentDoses, key = { "recent_${it.id}" }) { dose ->
+                                RecentDoseCard(dose = dose)
+                            }
                         }
-                    }
 
-                    // Missed doses
-                    if (state.missedDoses.isNotEmpty()) {
-                        item(key = "missed_header") {
+                        // Medicines
+                        item(key = "medicines_header") {
                             Text(
-                                text = "Missed doses",
+                                text = "Medicines",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = ColorMissed
+                                fontWeight = FontWeight.Bold
                             )
                         }
-                        items(state.missedDoses, key = { "missed_${it.id}" }) { dose ->
-                            MissedDoseCard(dose = dose)
-                        }
-                    }
 
-                    // Recent doses
-                    item(key = "recent_header") {
-                        Text(
-                            text = "Recent doses",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    if (state.recentDoses.isEmpty()) {
-                        item(key = "recent_empty") {
-                            Text(
-                                text = "No doses recorded in the last 7 days.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        items(state.recentDoses, key = { "recent_${it.id}" }) { dose ->
-                            RecentDoseCard(dose = dose)
-                        }
-                    }
-
-                    // Medicines
-                    item(key = "medicines_header") {
-                        Text(
-                            text = "Medicines",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    if (state.medications.isEmpty()) {
-                        item(key = "medicines_empty") {
-                            Text(
-                                text = "No medicines listed.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        items(state.medications, key = { "med_${it.id}" }) { medication ->
-                            PatientMedicationCard(
-                                medication = medication,
-                                prediction = predictions[medication.id]
-                            )
+                        if (state.medications.isEmpty()) {
+                            item(key = "medicines_empty") {
+                                Text(
+                                    text = "No medicines listed.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        } else {
+                            items(state.medications, key = { "med_${it.id}" }) { medication ->
+                                PatientMedicationCard(
+                                    medication = medication,
+                                    prediction = predictions[medication.id]
+                                )
+                            }
                         }
                     }
                 }
@@ -589,4 +600,117 @@ private fun RefillSoonBadge() {
 private fun formatDateTime(millis: Long): String {
     val sdf = SimpleDateFormat("MMM d, h:mm a", Locale.getDefault())
     return sdf.format(Date(millis))
+}
+
+@Composable
+private fun PatientProfileSection(
+    sharedProfile: SharedProfile?,
+    modifier: Modifier = Modifier
+) {
+    var isExpanded by remember { mutableStateOf(true) }
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { isExpanded = !isExpanded },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Profile",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                IconButton(onClick = { isExpanded = !isExpanded }) {
+                    Icon(
+                        imageVector = if (isExpanded) {
+                            Icons.Default.KeyboardArrowUp
+                        } else {
+                            Icons.Default.KeyboardArrowDown
+                        },
+                        contentDescription = if (isExpanded) "Collapse Profile" else "Expand Profile"
+                    )
+                }
+            }
+
+            if (isExpanded) {
+                Spacer(modifier = Modifier.height(8.dp))
+                if (sharedProfile == null || !sharedProfile.hasDisplayableInfo()) {
+                    Text(
+                        text = "Profile not shared",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (sharedProfile.fullName.isNotBlank()) {
+                            ProfileInfoRow("Full name", sharedProfile.fullName)
+                        }
+                        if (sharedProfile.age != null) {
+                            ProfileInfoRow("Age", "${sharedProfile.age}")
+                        }
+                        if (sharedProfile.bloodGroup.isNotBlank()) {
+                            ProfileInfoRow("Blood group", sharedProfile.bloodGroup)
+                        }
+                        if (sharedProfile.allergies.isNotBlank()) {
+                            ProfileInfoRow("Allergies", sharedProfile.allergies)
+                        }
+                        if (sharedProfile.longTermConditions.isNotBlank()) {
+                            ProfileInfoRow("Long-term conditions", sharedProfile.longTermConditions)
+                        }
+                        if (sharedProfile.emergencyContactName.isNotBlank() || sharedProfile.emergencyContactPhone.isNotBlank()) {
+                            val contact = listOf(sharedProfile.emergencyContactName, sharedProfile.emergencyContactPhone)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" • ")
+                            ProfileInfoRow("Emergency contact", contact)
+                        }
+                        if (sharedProfile.doctorName.isNotBlank() || sharedProfile.doctorPhone.isNotBlank()) {
+                            val doctor = listOf(sharedProfile.doctorName, sharedProfile.doctorPhone)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" • ")
+                            ProfileInfoRow("Doctor", doctor)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileInfoRow(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.4f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(0.6f)
+        )
+    }
 }
