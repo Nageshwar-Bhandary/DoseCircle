@@ -32,11 +32,13 @@ DoseCircle bridges the gap between patient medication adherence and caregiver pe
 - [x] **Follow-Up Reminders**: Fullscreen alerts and follow-up reminders for unacknowledged doses to ensure timely medication adherence.
 - [x] **Refill Alerts & Stock Management**: Proactive low-stock warnings when medicine counts fall below configured thresholds and automatic stock decrements on taken doses.
 - [x] **Medicine History**: Comprehensive audit log of past dose actions (taken, skipped, missed) filterable by date and status.
-- [x] **Caregiver Dashboard**: Real-time caregiver monitoring interface displaying patient adherence, active schedules, and recent dose events.
+- [x] **Caregiver Dashboard**: Real-time caregiver monitoring interface displaying patient adherence, active schedules, and recent dose events with collapsible dashboard sections.
 - [x] **Missed-Dose Push Notifications to Caregivers**: Automated high-priority push notifications dispatched to linked caregivers via serverless Cloudflare Worker (`dosecircle-notify`) and FCM HTTP v1 when a dose is missed.
-- [x] **Restore on a New Phone**: Automatic cloud synchronization of profiles, medications, and dose events to Google Cloud Firestore, with full profile and data restore upon sign-in.
+- [x] **Restore on a New Phone**: Automatic cloud synchronization of medications and dose events to Google Cloud Firestore, with restore upon sign-in (medicine photos, the profile, and the Senior Mode setting are not restored on a new phone).
 - [x] **Exact-Alarm Fallback for Android 12 and Above**: Reliable medication reminder scheduling using `AlarmManager` with graceful fallback to `setAndAllowWhileIdle()` when exact alarm access is unavailable, accompanied by a dismissible warning banner on the Today screen directing users to system settings.
-- [x] **Medicine Management**: Add, edit, view, and delete medications with dosage, instructions, photo attachment, and stock counts.
+- [x] **Medicine Management**: Add, edit, view, and delete medications with dosage, instructions, photo attachment, stock counts, and a day selector for medication scheduling.
+- [x] **Profile Screen**: Dedicated **My Profile** screen for entering personal details, emergency contacts, and health notes, stored locally on the device per account.
+- [x] **Opt-In Caregiver Profile Sharing**: Toggle in **My Profile** (disabled by default) allowing patients to share emergency information with linked caregivers. Only name, age, blood group, allergies, long-term conditions, emergency contact, and doctor details are shared; height, weight, gender, date of birth, and notes are never shared.
 - [x] **Multi-Profile Support**: Local profile management (`persons` table) allowing multiple individuals to manage schedules independently on a single device.
 - [x] **Caregiver Account Linking**: Secure invite code generation with 10-minute Firestore Timestamp expiry, pending link creation, and patient approval flow.
 - [x] **Authentication**:
@@ -49,6 +51,9 @@ DoseCircle bridges the gap between patient medication adherence and caregiver pe
 - [ ] **Prescription OCR via ML Kit**: Automatic extraction of medication name, dosage, and frequency from prescription images.
 - [ ] **PDF Reports**: Exportable medication and adherence reports for sharing with healthcare providers.
 - [ ] **App Theme**: Comprehensive dynamic color theming, healthcare-specific palettes, and dark mode customization.
+
+### Removed Features
+- **Step Counter**: The step counter has been removed from the project.
 
 ---
 
@@ -232,8 +237,10 @@ npm test
    - Device manufacturers with aggressive power-management implementations (such as realme / OPPO ColorOS, Xiaomi MIUI / HyperOS, OnePlus OxygenOS, Huawei EMUI, Samsung One UI) restrict background processes and alarms. To ensure reliable alarm delivery and background synchronization, users on these devices may need to configure DoseCircle's app info settings to set Battery usage to **"Unrestricted"** and enable **"Auto-start"** / **"Allow background activity"**.
 9. **Room Database Schema Migrations**:
    - The local Room SQLite database maintains a versioned schema export (`app/schemas/com.nagi.dosecircle.data.database.AppDatabase/`). Any changes to Room entities or database structure require incrementing the database version in `AppDatabase.kt` and writing an explicit `Migration` path to prevent runtime crashes or data loss during app updates.
-10. **User Profile Local Storage**:
-    - In the current implementation, user profile information is stored locally on the device using SharedPreferences, with data separated by Firebase UID. Profile data is currently not encrypted, and profile information is not currently synced to the cloud or shared with caregivers.
+10. **User Profile Local Storage, Shared Profile & New-Phone Restore Limits**:
+    - The profile is stored locally on the device only (in `SharedPreferences`, separated by Firebase UID) and is not encrypted. It is lost on reinstall.
+    - Shared profile fields (name, age, blood group, allergies, long-term conditions, emergency contact, and doctor details) are stored in Firestore while opt-in sharing is enabled and removed when sharing is disabled. Height, weight, gender, date of birth, and notes are never shared.
+    - Medicine photos, the profile, and the Senior Mode setting are not restored on a new phone.
 
 ---
 
