@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.nagi.dosecircle.DoseCircleApp
+import com.nagi.dosecircle.data.model.SharedProfile
 import com.nagi.dosecircle.data.repository.PatientDataResult
 import com.nagi.dosecircle.data.repository.PatientDoseEvent
 import com.nagi.dosecircle.data.repository.PatientMedication
@@ -16,6 +17,7 @@ import java.util.Calendar
 
 data class PatientDashboardUiState(
     val patientName: String = "",
+    val sharedProfile: SharedProfile? = null,
     val takenToday: Int = 0,
     val skippedToday: Int = 0,
     val missedToday: Int = 0,
@@ -30,8 +32,12 @@ data class PatientDashboardUiState(
 
 class PatientDashboardViewModel(
     private val patientUid: String,
-    private val repository: PatientViewRepository
+    private val repository: PatientViewRepository,
+    coroutineScope: kotlinx.coroutines.CoroutineScope? = null,
+    sharingStarted: SharingStarted = SharingStarted.WhileSubscribed(5000)
 ) : ViewModel() {
+
+    private val scope: kotlinx.coroutines.CoroutineScope = coroutineScope ?: viewModelScope
 
     val uiState: StateFlow<PatientDashboardUiState> = combine(
         repository.observePatient(patientUid),
@@ -49,7 +55,9 @@ class PatientDashboardViewModel(
             )
         }
 
-        val patientName = (patientResult as? PatientDataResult.Success)?.data ?: ""
+        val patientInfo = (patientResult as? PatientDataResult.Success)?.data
+        val patientName = patientInfo?.displayName ?: ""
+        val sharedProfile = patientInfo?.sharedProfile
         val medications = (medsResult as? PatientDataResult.Success)?.data ?: emptyList()
         val recentDoses = (dosesResult as? PatientDataResult.Success)?.data ?: emptyList()
 
@@ -75,6 +83,7 @@ class PatientDashboardViewModel(
 
         PatientDashboardUiState(
             patientName = patientName,
+            sharedProfile = sharedProfile,
             takenToday = takenToday,
             skippedToday = skippedToday,
             missedToday = missedToday,
@@ -87,8 +96,8 @@ class PatientDashboardViewModel(
             isLoading = false
         )
     }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
+        scope = scope,
+        started = sharingStarted,
         initialValue = PatientDashboardUiState()
     )
 

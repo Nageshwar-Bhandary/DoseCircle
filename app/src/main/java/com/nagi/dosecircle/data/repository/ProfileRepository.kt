@@ -85,6 +85,34 @@ class ProfileRepository(
         }
     }
 
+    /**
+     * Checks if profile sharing with caregivers is enabled for the current account.
+     * Defaults to false (OFF) for all users and returns false when unauthenticated.
+     */
+    fun isSharingEnabled(): Boolean {
+        return try {
+            val uid = uidProvider()?.takeIf { it.isNotBlank() } ?: return false
+            prefs.getBoolean("${uid}_$KEY_SHARE_WITH_CAREGIVERS", false)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Saves the caregiver profile sharing preference for the current account.
+     * Isolated per Firebase UID.
+     */
+    fun setSharingEnabled(enabled: Boolean): Boolean {
+        return try {
+            val uid = uidProvider()?.takeIf { it.isNotBlank() } ?: return false
+            prefs.edit()
+                .putBoolean("${uid}_$KEY_SHARE_WITH_CAREGIVERS", enabled)
+                .commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     companion object {
         const val PREFS_NAME = "dosecircle_user_profile_prefs"
 
@@ -101,5 +129,6 @@ class ProfileRepository(
         private const val KEY_DOCTOR_NAME = "doctor_name"
         private const val KEY_DOCTOR_PHONE = "doctor_phone"
         private const val KEY_NOTES = "notes"
+        private const val KEY_SHARE_WITH_CAREGIVERS = "share_emergency_info"
     }
 }

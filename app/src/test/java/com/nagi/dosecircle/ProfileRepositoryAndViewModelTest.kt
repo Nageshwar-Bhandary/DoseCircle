@@ -340,4 +340,101 @@ class ProfileRepositoryAndViewModelTest {
         )
         assertEquals("Saved Name", vm2.uiState.value.fullName)
     }
+
+    @Test
+    fun testSharingPreferenceDefaultsToFalse() {
+        val fakePrefs = FakeSharedPreferences()
+        val repo = ProfileRepository(
+            uidProvider = { "user_default" },
+            sharedPreferences = fakePrefs
+        )
+        assertFalse(repo.isSharingEnabled())
+    }
+
+    @Test
+    fun testSharingPreferenceUidIsolation() {
+        val fakePrefs = FakeSharedPreferences()
+        var currentUid = "user_A"
+        val repo = ProfileRepository(
+            uidProvider = { currentUid },
+            sharedPreferences = fakePrefs
+        )
+
+        // User A enables sharing
+        assertTrue(repo.setSharingEnabled(true))
+        assertTrue(repo.isSharingEnabled())
+
+        // Switch to User B
+        currentUid = "user_B"
+        assertFalse(repo.isSharingEnabled())
+
+        // Switch back to User A
+        currentUid = "user_A"
+        assertTrue(repo.isSharingEnabled())
+    }
+
+    @Test
+    fun testViewModelSharingToggleAndPublishLifecycle() {
+        val fakePrefs = FakeSharedPreferences()
+        val repo = ProfileRepository(
+            uidProvider = { "user_1" },
+            sharedPreferences = fakePrefs
+        )
+        var publishedCount = 0
+        var deletedCount = 0
+        var lastPublishedMap: Map<String, Any>? = null
+
+        val shareRepo = com.nagi.dosecircle.data.repository.ProfileShareRepository(
+            uidProvider = { "user_1" },
+            appScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+            firestoreWriter = { _, map ->
+                publishedCount++
+                lastPublishedMap = map
+            },
+            firestoreDeleter = { _ ->
+                deletedCount++
+            }
+        )
+
+        val vm = ProfileViewModel(
+            profileRepository = repo,
+            profileShareRepository = shareRepo
+        )
+
+        assertFalse(vm.uiState.value.isSharingEnabled)
+
+        // Save a valid profile while sharing is OFF
+        vm.onFullNameChange("Alice")
+        vm.onDateOfBirthChange("1990-01-01")
+        vm.onBloodGroupChange("A+")
+        assertTrue(vm.saveProfile())
+        // Should not publish when sharing is OFF
+        assertEquals(0, publishedCount)
+
+        // Toggle sharing ON -> publishes current saved profile
+        vm.onSharingToggle(true)
+        assertTrue(vm.uiState.value.isSharingEnabled)
+        assertTrue(repo.isSharingEnabled())
+        assertEquals(1, publishedCount)
+        assertEquals("Alice", lastPublishedMap?.get("fullName"))
+        assertEquals("A+", lastPublishedMap?.get("bloodGroup"))
+        assertEquals(36, lastPublishedMap?.get("age"))
+
+        // Save profile updates while sharing is ON -> publishes updated profile
+        vm.onAllergiesChange("Peanuts")
+        assertTrue(vm.saveProfile())
+        assertEquals(2, publishedCount)
+        assertEquals("Peanuts", lastPublishedMap?.get("allergies"))
+
+        // Toggle sharing OFF -> deletes sharedProfile from Firestore
+        vm.onSharingToggle(false)
+        assertFalse(vm.uiState.value.isSharingEnabled)
+        assertFalse(repo.isSharingEnabled())
+        assertEquals(1, deletedCount)
+
+        // Subsequent saves while OFF do not publish
+        vm.onConditionsChange("Asthma")
+        assertTrue(vm.saveProfile())
+        assertEquals(2, publishedCount)
+    }
 }
