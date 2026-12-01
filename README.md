@@ -62,7 +62,7 @@ DoseCircle bridges the gap between patient medication adherence and caregiver pe
 - **Language**: Kotlin
 - **UI Framework**: Jetpack Compose (Material 3)
 - **Architecture**: MVVM Architecture with reactive `StateFlow` and clean Repository pattern (no third-party DI frameworks like Hilt; clean manual injection).
-- **Local Database**: Room Database (SQLite) with KSP annotation processing and version-controlled schema export (`app/schemas/com.nagi.dosecircle.data.database.AppDatabase/4.json`).
+- **Local Database**: Room Database (SQLite) with KSP annotation processing and version-controlled schema export (`app/schemas/com.nagi.dosecircle.data.database.AppDatabase/5.json`).
 - **Background Scheduling**:
   - `AlarmManager`: Exact alarms for dose reminders.
   - `WorkManager`: Background periodic sync (`MissedSweepWorker`) and retry queues (`MissedDoseNotificationRetryWorker`).

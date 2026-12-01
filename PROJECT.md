@@ -53,7 +53,6 @@ An Android application built using Kotlin, Jetpack Compose and MVVM architecture
 3. Taken, Skipped and Missed dose tracking.
 4. Medication history.
 5. Medicine stock and refill alerts.
-6. Step counter and daily activity tracking.
 7. Multiple profiles.
 8. Senior Mode.
 
