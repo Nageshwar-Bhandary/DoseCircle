@@ -528,7 +528,6 @@ class RestoreAutomatedVerificationTest {
             override fun scheduleDao(): com.nagi.dosecircle.data.dao.ScheduleDao = TODO()
             override fun scheduleTimeDao(): com.nagi.dosecircle.data.dao.ScheduleTimeDao = TODO()
             override fun doseEventDao(): com.nagi.dosecircle.data.dao.DoseEventDao = TODO()
-            override fun dailyActivityDao(): com.nagi.dosecircle.data.dao.DailyActivityDao = TODO()
             override fun createOpenHelper(config: androidx.room.DatabaseConfiguration): androidx.sqlite.db.SupportSQLiteOpenHelper = TODO()
             override fun createInvalidationTracker(): androidx.room.InvalidationTracker = TODO()
             override fun clearAllTables() = TODO()

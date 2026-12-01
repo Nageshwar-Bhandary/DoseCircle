@@ -12,7 +12,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.messaging.FirebaseMessaging
 import com.nagi.dosecircle.data.database.AppDatabase
-import com.nagi.dosecircle.data.repository.ActivityRepository
 import com.nagi.dosecircle.data.repository.AuthRepository
 import com.nagi.dosecircle.data.repository.CaregiverRepository
 import com.nagi.dosecircle.data.repository.CaregiverLinkRepository
@@ -125,10 +124,6 @@ class DoseCircleApp : Application() {
 
     val patientViewRepository: PatientViewRepository by lazy {
         PatientViewRepository()
-    }
-
-    val activityRepository: ActivityRepository by lazy {
-        ActivityRepository(database.dailyActivityDao())
     }
 
     val alarmScheduler: AlarmScheduler by lazy {

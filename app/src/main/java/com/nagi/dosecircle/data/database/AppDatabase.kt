@@ -5,32 +5,31 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
-import com.nagi.dosecircle.data.dao.DailyActivityDao
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.nagi.dosecircle.data.dao.DoseEventDao
 import com.nagi.dosecircle.data.dao.MedicationDao
 import com.nagi.dosecircle.data.dao.PersonDao
 import com.nagi.dosecircle.data.dao.ScheduleDao
 import com.nagi.dosecircle.data.dao.ScheduleTimeDao
-import com.nagi.dosecircle.data.entity.DailyActivity
 import com.nagi.dosecircle.data.entity.DoseEvent
 import com.nagi.dosecircle.data.entity.Medication
 import com.nagi.dosecircle.data.entity.Person
 import com.nagi.dosecircle.data.entity.Schedule
 import com.nagi.dosecircle.data.entity.ScheduleTime
 
-// Database version 4 is the baseline schema. Versions 1 to 3 were never released,
-// and all test devices are already on version 4. Every future schema change must
-// bump the database version and include an explicit, proper Room Migration.
+// Database version 4 was the baseline schema. Version 5 removes the unused
+// daily_activities table. Every future schema change must bump the database
+// version and include an explicit, proper Room Migration.
 @Database(
     entities = [
         Person::class,
         Medication::class,
         Schedule::class,
         ScheduleTime::class,
-        DoseEvent::class,
-        DailyActivity::class
+        DoseEvent::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -41,9 +40,14 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun scheduleDao(): ScheduleDao
     abstract fun scheduleTimeDao(): ScheduleTimeDao
     abstract fun doseEventDao(): DoseEventDao
-    abstract fun dailyActivityDao(): DailyActivityDao
 
     companion object {
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS daily_activities")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
@@ -54,6 +58,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "dosecircle_database"
                 )
+                    .addMigrations(MIGRATION_4_5)
                     .build()
                 INSTANCE = instance
                 instance
